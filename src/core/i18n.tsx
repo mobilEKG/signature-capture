@@ -161,7 +161,7 @@ const translations: Record<Language, Record<string, string>> = {
     privacy_local_processing:
       'Local Processing: All image processing occurs locally in your web browser (client-side). Captured signatures never leave your device or get uploaded to any server. This means your signature images remain private and under your control at all times.',
     privacy_no_data:
-      'Signature Data: The app does not ask for an account and does not store, transmit, or share your signature image.',
+      'Signature Data: The app does not ask for an account and does not store, transmit, or share your signature image. It saves only the ID of the camera you last used in your browser\'s local storage, so the same camera starts next time.',
     privacy_analytics:
       'Analytics: The hosted site loads Cloudflare Web Analytics to collect aggregate page-view and performance metrics. Cloudflare states that this analytics beacon does not use cookies or local storage, and the app does not use it to identify users or collect signature images.',
     privacy_terms_heading: 'Terms of Use & Disclaimer',
@@ -314,7 +314,7 @@ const translations: Record<Language, Record<string, string>> = {
     privacy_local_processing:
       'Procesamiento local: Todo el procesamiento de im\u00e1genes se realiza localmente en tu navegador (del lado del cliente). Las firmas capturadas nunca salen de tu dispositivo ni se suben a ning\u00fan servidor. Esto significa tus im\u00e1genes de firma se mantienen privadas y bajo tu control en todo momento.',
     privacy_no_data:
-      'Datos de firma: La aplicaci\u00f3n no pide una cuenta y no almacena, transmite ni comparte la imagen de tu firma.',
+      'Datos de firma: La aplicaci\u00f3n no pide una cuenta y no almacena, transmite ni comparte la imagen de tu firma. Solo guarda en el almacenamiento local del navegador el ID de la \u00faltima c\u00e1mara usada, para iniciarla la pr\u00f3xima vez.',
     privacy_analytics:
       'Anal\u00edtica: El sitio alojado carga Cloudflare Web Analytics para recopilar m\u00e9tricas agregadas de p\u00e1ginas vistas y rendimiento. Cloudflare indica que este beacon de anal\u00edtica no usa cookies ni almacenamiento local, y la aplicaci\u00f3n no lo usa para identificar usuarios ni recopilar im\u00e1genes de firmas.',
     privacy_terms_heading: 'T\u00e9rminos de uso y exenci\u00f3n de responsabilidad',
@@ -468,7 +468,7 @@ const translations: Record<Language, Record<string, string>> = {
     privacy_local_processing:
       "Traitement local: Tout le traitement d'image se déroule localement dans votre navigateur (côté client). Les signatures capturées ne quittent jamais votre appareil et ne sont pas téléchargées sur un serveur. Cela signifie vos images de signature restent privées et sous votre contrôle à tout moment.",
     privacy_no_data:
-      "Données de signature: L'application ne demande pas de compte et ne stocke, ne transmet ni ne partage votre image de signature.",
+      "Données de signature: L'application ne demande pas de compte et ne stocke, ne transmet ni ne partage votre image de signature. Elle enregistre seulement l'identifiant de la dernière caméra utilisée dans le stockage local du navigateur, pour la rouvrir la prochaine fois.",
     privacy_analytics:
       "Analytique: Le site hébergé charge Cloudflare Web Analytics pour collecter des mesures agrégées de pages vues et de performances. Cloudflare indique que cette balise analytique n'utilise ni cookies ni stockage local, et l'application ne l'utilise pas pour identifier les utilisateurs ni collecter des images de signature.",
     privacy_terms_heading: "Conditions d'utilisation et clause de non-responsabilité",
@@ -607,7 +607,7 @@ const translations: Record<Language, Record<string, string>> = {
     privacy_local_processing:
       '本地处理： 所有图像处理都在你的浏览器本地完成（客户端）。捕获的签名绝不会离开你的设备或上传到任何服务器。这意味着你的签名图片始终私密且由你掌控。',
     privacy_no_data:
-      '签名数据： 本应用不要求创建账户，也不会存储、传输或分享你的签名图像。',
+      '签名数据： 本应用不要求创建账户，也不会存储、传输或分享你的签名图像。应用只会在浏览器本地存储中保存你上次使用的摄像头 ID，以便下次直接使用该摄像头。',
     privacy_analytics:
       '分析： 托管的网站会加载 Cloudflare Web Analytics，用于收集汇总的页面浏览和性能指标。Cloudflare 表示该分析 beacon 不使用 cookie 或本地存储，本应用也不会使用它来识别用户或收集签名图像。',
     privacy_terms_heading: '使用条款与免责声明',
