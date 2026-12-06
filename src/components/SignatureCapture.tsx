@@ -19,6 +19,7 @@ import {
 import { getCameraErrorKey } from '../core/cameraErrors.ts'
 import {
   findPreferredCamera,
+  loadPreferredCameraId,
   savePreferredCameraId,
 } from '../core/cameraPreference.ts'
 import { signatureFilename } from '../core/filename.ts'
@@ -176,8 +177,23 @@ function SignatureCapture() {
   const startCamera = async (deviceId?: string) => {
     try {
       setCameraErrorKey(null)
-      const idToUse = deviceId ?? selectedDeviceId
-      await startStream(idToUse || undefined)
+      // On the first start, open the camera from the last visit directly, so
+      // the default camera does not flash on first. A stale or busy stored ID
+      // falls back to the default camera, and the checks below fix the choice.
+      const storedId =
+        !deviceId && !selectedDeviceId ? loadPreferredCameraId() : null
+      const idToUse = deviceId ?? (selectedDeviceId || storedId)
+      try {
+        await startStream(idToUse || undefined)
+      } catch (err) {
+        // Do not retry after a permission denial: Safari would ask again
+        // right after the user chose Don't Allow.
+        if (!storedId || getCameraErrorKey(err) === 'camera_permission_denied') {
+          throw err
+        }
+        console.warn('Stored camera failed, opening the default camera', err)
+        await startStream()
+      }
 
       // Refresh device list after camera permission has been granted
       const devices = await navigator.mediaDevices.enumerateDevices()
@@ -193,6 +209,14 @@ function SignatureCapture() {
         // Reuse the camera from the last visit when it is still connected.
         // Only probe every camera (slow, flashes camera lights) the first time.
         const remembered = findPreferredCamera(videos)
+        // The stored camera is already open: keep it, no second start.
+        const openId = streamRef.current
+          ?.getVideoTracks()[0]
+          ?.getSettings().deviceId
+        if (remembered && openId === remembered.deviceId) {
+          setSelectedDeviceId(remembered.deviceId)
+          return
+        }
         if (remembered) {
           try {
             await startStream(remembered.deviceId)
@@ -235,6 +259,9 @@ function SignatureCapture() {
     streamRef.current = clearVideoStream(videoRef.current, streamRef.current)
     setVideoReady(false)
     setStream(null)
+    // A stopped camera is not an error: clear any message from an earlier
+    // failed start, or the error panel would show it after Stop.
+    setCameraErrorKey(null)
     dropdownRef.current?.blur()
   }
 
