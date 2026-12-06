@@ -342,9 +342,14 @@ function SignatureCapture() {
     setProcessedImage(null)
   }
 
-  // Image processing function imported from core module
-  const copyToClipboard = async (dataUrl: string, notify = true) => {
-    const copied = await copyPngDataUrlToClipboard(dataUrl)
+  // Call this before any await in a click handler. Safari only allows the
+  // clipboard write while the user gesture is active, so pass the processing
+  // Promise instead of waiting for the finished image first.
+  const copyToClipboard = async (
+    image: string | Promise<string>,
+    notify = true,
+  ) => {
+    const copied = await copyPngDataUrlToClipboard(image)
     if (notify) {
       showToast(copied ? t('signature_copied') : t('signature_clipboard_unavailable'))
     }
@@ -403,20 +408,28 @@ function SignatureCapture() {
 
   const abstractSignature = async () => {
     if (!rawImage) return
-    const processedDataURL = await processRawSignature()
+    const processing = processRawSignature()
+    // Start the copy now, in the same tick as the click.
+    const copying = copyToClipboard(processing)
+    const processedDataURL = await processing
     setProcessedImage(processedDataURL)
-    await copyToClipboard(processedDataURL)
+    await copying
   }
 
   const saveSignature = async () => {
     if (!rawImage) return
-    const processedDataURL =
-      getSavedImageDataUrl({
-        rawImageDataUrl: rawImage,
-        processedImageDataUrl: processedImage,
-      }) ?? (await processRawSignature())
+    const savedDataURL = getSavedImageDataUrl({
+      rawImageDataUrl: rawImage,
+      processedImageDataUrl: processedImage,
+    })
+    const processing = savedDataURL
+      ? Promise.resolve(savedDataURL)
+      : processRawSignature()
+    // Start the copy now, in the same tick as the click.
+    const copying = copyToClipboard(processing, false)
+    const processedDataURL = await processing
     setProcessedImage(processedDataURL)
-    const copied = await copyToClipboard(processedDataURL, false)
+    const copied = await copying
     downloadImage(processedDataURL)
     showToast(
       copied ? t('signature_saved_and_copied') : t('signature_saved'),
