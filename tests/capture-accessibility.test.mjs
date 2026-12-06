@@ -12,7 +12,11 @@ describe('capture control accessibility', () => {
 
   it('renders a persistent camera permission recovery message', () => {
     expect(source).toContain('cameraErrorMessage')
-    expect(source).toContain('camera_permission_denied')
+    // The message key now comes from the error type (see cameraErrors.ts).
+    expect(source).toContain('setCameraErrorKey(getCameraErrorKey(err))')
+    expect(readFileSync('src/core/cameraErrors.ts', 'utf8')).toContain(
+      'camera_permission_denied',
+    )
     expect(source).toContain('camera_retry')
   })
 })

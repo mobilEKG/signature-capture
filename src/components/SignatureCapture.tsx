@@ -16,6 +16,12 @@ import {
   getCameraActionIconClass,
   getCameraActionLabelKey,
 } from '../core/cameraControls.ts'
+import { getCameraErrorKey } from '../core/cameraErrors.ts'
+import {
+  findPreferredCamera,
+  savePreferredCameraId,
+} from '../core/cameraPreference.ts'
+import { signatureFilename } from '../core/filename.ts'
 
 // Width-to-height ratio for the signature frame
 const SIGNATURE_RECT_RATIO = 3 // 3:1 by default
@@ -29,6 +35,9 @@ function SignatureCapture() {
   const buttonRowRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLSelectElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  // False after unmount. Async camera work checks it so a stream that
+  // arrives after the user left the page is stopped instead of kept.
+  const mountedRef = useRef(true)
   const { t } = useI18n()
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [rawImage, setRawImage] = useState<string | null>(null)
@@ -148,6 +157,12 @@ function SignatureCapture() {
       : { video: { facingMode: { ideal: 'environment' } } }
     setVideoReady(false)
     const s = await navigator.mediaDevices.getUserMedia(constraints)
+    if (!mountedRef.current) {
+      // The page was left while the camera was starting. The unmount
+      // cleanup already ran, so stop this stream here or the camera stays on.
+      stopMediaStream(s)
+      return
+    }
     streamRef.current = replaceVideoStream(videoRef.current, streamRef.current, s)
     const track = s.getVideoTracks()[0]
     const facing = track.getSettings().facingMode
@@ -168,12 +183,19 @@ function SignatureCapture() {
 
       if (deviceId) {
         setSelectedDeviceId(deviceId)
+        savePreferredCameraId(deviceId)
       }
 
-      if (!deviceId && !selectedDeviceId && videos[0]) {
-        const preferred = await chooseBestCamera(videos)
+      if (!deviceId && !selectedDeviceId && videos[0] && mountedRef.current) {
+        // Reuse the camera from the last visit when it is still connected.
+        // Only probe every camera (slow, flashes camera lights) the first time.
+        const remembered = findPreferredCamera(videos)
+        const preferred = remembered ?? (await chooseBestCamera(videos))
+        if (!mountedRef.current) return
         setSelectedDeviceId(preferred.deviceId)
+        savePreferredCameraId(preferred.deviceId)
         await startStream(preferred.deviceId)
+        if (remembered) return
         if (!autoToastShown.current) {
           autoToastShown.current = true
           showToast(t('camera_selected_message'), 3000)
@@ -181,7 +203,10 @@ function SignatureCapture() {
       }
     } catch (err) {
       console.error(err)
-      setCameraErrorKey('camera_permission_denied')
+      if (mountedRef.current) {
+        // Show the real cause: blocked permission, no camera, or camera busy.
+        setCameraErrorKey(getCameraErrorKey(err))
+      }
     }
   }
 
@@ -230,7 +255,9 @@ function SignatureCapture() {
 
   // Stop the camera when the component unmounts
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       stopMediaStream(streamRef.current)
       streamRef.current = null
     }
@@ -356,30 +383,10 @@ function SignatureCapture() {
     return copied
   }
 
-  const timestampFilename = () => {
-    const now = new Date()
-    const pad = (value: number) => String(value).padStart(2, '0')
-    return [
-      'signature_',
-      now.getFullYear(),
-      '-',
-      pad(now.getMonth() + 1),
-      '-',
-      pad(now.getDate()),
-      'T',
-      pad(now.getHours()),
-      ':',
-      pad(now.getMinutes()),
-      ':',
-      pad(now.getSeconds()),
-      '.png',
-    ].join('')
-  }
-
   const downloadImage = (dataUrl: string) => {
     const link = document.createElement('a')
     link.href = dataUrl
-    link.download = timestampFilename()
+    link.download = signatureFilename()
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -411,9 +418,14 @@ function SignatureCapture() {
     const processing = processRawSignature()
     // Start the copy now, in the same tick as the click.
     const copying = copyToClipboard(processing)
-    const processedDataURL = await processing
-    setProcessedImage(processedDataURL)
-    await copying
+    try {
+      const processedDataURL = await processing
+      setProcessedImage(processedDataURL)
+      await copying
+    } catch (err) {
+      console.error('Signature processing failed', err)
+      showToast(t('signature_processing_failed'), 2400)
+    }
   }
 
   const saveSignature = async () => {
@@ -427,14 +439,19 @@ function SignatureCapture() {
       : processRawSignature()
     // Start the copy now, in the same tick as the click.
     const copying = copyToClipboard(processing, false)
-    const processedDataURL = await processing
-    setProcessedImage(processedDataURL)
-    const copied = await copying
-    downloadImage(processedDataURL)
-    showToast(
-      copied ? t('signature_saved_and_copied') : t('signature_saved'),
-      2400,
-    )
+    try {
+      const processedDataURL = await processing
+      setProcessedImage(processedDataURL)
+      const copied = await copying
+      downloadImage(processedDataURL)
+      showToast(
+        copied ? t('signature_saved_and_copied') : t('signature_saved'),
+        2400,
+      )
+    } catch (err) {
+      console.error('Signature save failed', err)
+      showToast(t('signature_save_failed'), 2400)
+    }
   }
 
   // Common button styling utility classes
@@ -540,21 +557,30 @@ function SignatureCapture() {
                   onBlur={() => setSelectOpen(false)}
                   onChange={async (e) => {
                     const id = e.target.value
-                    if (id === '__toggle__') {
-                      if (stream) {
-                        stopCamera()
+                    try {
+                      if (id === '__toggle__') {
+                        if (stream) {
+                          stopCamera()
+                        } else {
+                          await startCamera()
+                        }
                       } else {
-                        await startCamera()
+                        if (stream) {
+                          await startStream(id)
+                          setSelectedDeviceId(id)
+                          savePreferredCameraId(id)
+                        } else {
+                          await startCamera(id)
+                        }
                       }
-                    } else {
-                      if (stream) {
-                        await startStream(id)
-                        setSelectedDeviceId(id)
-                      } else {
-                        await startCamera(id)
-                      }
+                    } catch (err) {
+                      // startStream can fail when the camera is busy or was
+                      // unplugged. Keep the current state and say why.
+                      console.error('Camera switch failed', err)
+                      showToast(t(getCameraErrorKey(err)), 3000)
+                    } finally {
+                      setSelectOpen(false)
                     }
-                    setSelectOpen(false)
                   }}
                 >
                   <option value="" disabled>
@@ -653,6 +679,9 @@ function SignatureCapture() {
                   }}
                 >
                   <div className="preview-frame">
+                    {/* With a front camera the preview is mirrored to match
+                        the live video, while the saved PNG is not mirrored.
+                        This is intentional: the file reads correctly. */}
                     <img
                       src={previewImage}
                       alt={processedImage ? 'Signature preview' : 'Captured preview'}

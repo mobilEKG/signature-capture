@@ -1,4 +1,9 @@
-const CACHE_NAME = 'signature-cache-v2';
+// The build replaces __BUILD_ID__ with a hash of the built asset names
+// (scripts/version-service-worker.mjs). A new deploy then gets a new cache
+// name, the activate step deletes the old cache, and old hashed assets do not
+// pile up. In `npm run dev` the placeholder stays, which is harmless.
+const BUILD_ID = '__BUILD_ID__';
+const CACHE_NAME = `signature-cache-${BUILD_ID}`;
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
