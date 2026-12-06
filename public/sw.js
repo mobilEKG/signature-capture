@@ -1,4 +1,13 @@
-const CACHE_NAME = 'signature-cache-v2';
+// The build replaces __BUILD_ID__ with a hash of the built asset names
+// (scripts/version-service-worker.mjs). A new deploy then gets a new cache
+// name, the activate step deletes the old cache, and old hashed assets do not
+// pile up. In `npm run dev` the placeholder stays, which is harmless.
+const BUILD_ID = '__BUILD_ID__';
+const CACHE_NAME = `signature-cache-${BUILD_ID}`;
+// The build also replaces the comment below with this build's /assets/ files
+// (hashed JS, CSS, fonts). Install precaches them with the app shell, so the
+// new cache can start the app offline right after the old cache is deleted.
+const BUILD_ASSET_URLS = [/*__PRECACHE_ASSETS__*/];
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
@@ -6,6 +15,7 @@ const APP_SHELL_URLS = [
   '/icons/app-icon.svg',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
+  ...BUILD_ASSET_URLS,
 ];
 
 self.addEventListener('install', (event) => {
