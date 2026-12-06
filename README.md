@@ -33,7 +33,7 @@ Your signature image is processed locally in your browser. No account is require
 - [Local Test Environment](#local-test-environment)
 - [Build](#build)
 - [Deploy](#deploy)
-- [CNB CI/CD](#cnb-cicd)
+- [CI](#ci)
 - [Privacy Model](#privacy-model)
 - [Contributing](#contributing)
 - [License](#license)
@@ -174,33 +174,13 @@ Cloudflare Web Analytics is opt-in for deployments. Set
 `VITE_CLOUDFLARE_ANALYTICS_TOKEN` in the deployment environment to load the
 beacon on public hostnames; localhost previews skip it even when a token exists.
 
-## CNB CI/CD
+## CI
 
-CNB is the main repository and CI platform for this project. GitHub remains the exact backup mirror and the Cloudflare deployment source.
+GitHub is the only repository for this project. The `.github/workflows/check.yml` workflow runs lint, tests, and a production build (`npm run check`) for every pull request and every push to `main`. It uses no Cloudflare credentials.
 
-CNB repository: https://cnb.cool/CodeAnt-2026/signature-capture/
+Cloudflare Workers Builds is connected to this GitHub repository and deploys `main`. Keep Cloudflare's production branch set to `main`, and keep the build settings, variables, secrets, and deployment commands in Cloudflare. See [Cloudflare Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/) and [Cloudflare build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
 
-GitHub backup: https://github.com/mobilEKG/signature-capture/
-
-The root `.cnb.yml` pipeline does the following:
-
-* Pull requests run lint, tests, and a production build.
-* Pushes to `main` run the same checks without using Cloudflare credentials.
-* Git tags run the full verification suite before they are treated as release points.
-
-Cloudflare Workers Builds remains connected to the GitHub repository. Cloudflare does not currently support CNB as a native Git provider, so a Cloudflare deployment occurs after the exact reviewed CNB `main` commit is mirrored to GitHub `main`. Keep Cloudflare's production branch set to `main`.
-
-Do not add Cloudflare deployment credentials to CNB. Keep the existing Cloudflare build settings, variables, secrets, and deployment commands in Cloudflare. See [Cloudflare Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/) and [Cloudflare build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
-
-When mirroring a release, verify that CNB and GitHub point to the same commit before Cloudflare receives the GitHub push:
-
-```bash
-git fetch origin main
-git fetch github main
-test "$(git rev-parse origin/main)" = "$(git rev-parse github/main)"
-```
-
-The deployment target is defined by [`wrangler.toml`](./wrangler.toml). CNB is the source of truth for new commits, and GitHub must remain at the same commit when changes are mirrored.
+The deployment target is defined by [`wrangler.toml`](./wrangler.toml).
 
 ## Privacy Model
 
