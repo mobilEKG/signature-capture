@@ -1,0 +1,36 @@
+name: Check
+
+# Runs lint, tests, and the production build for every pull request and every
+# push to main. This replaces the deleted CNB pipeline. It needs no Cloudflare
+# credentials: Cloudflare Workers Builds still deploys main on its own.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# Checks only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to full commit SHAs so a moved tag cannot change
+      # what runs. The comment after each SHA names its tag.
+      - name: Check out code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          # Node 22 is the LTS line the CNB pipeline used.
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --fund=false
+
+      - name: Run lint, tests, and build
+        run: npm run check
