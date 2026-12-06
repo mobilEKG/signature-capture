@@ -155,8 +155,11 @@ function SignatureCapture() {
     const constraints = deviceId
       ? { video: { deviceId } }
       : { video: { facingMode: { ideal: 'environment' } } }
-    setVideoReady(false)
+    // Mark the video as not ready only after the new stream opened. If
+    // getUserMedia fails, the current stream keeps running and Capture
+    // stays enabled.
     const s = await navigator.mediaDevices.getUserMedia(constraints)
+    setVideoReady(false)
     if (!mountedRef.current) {
       // The page was left while the camera was starting. The unmount
       // cleanup already ran, so stop this stream here or the camera stays on.
@@ -190,12 +193,23 @@ function SignatureCapture() {
         // Reuse the camera from the last visit when it is still connected.
         // Only probe every camera (slow, flashes camera lights) the first time.
         const remembered = findPreferredCamera(videos)
-        const preferred = remembered ?? (await chooseBestCamera(videos))
+        if (remembered) {
+          try {
+            await startStream(remembered.deviceId)
+            if (!mountedRef.current) return
+            setSelectedDeviceId(remembered.deviceId)
+            return
+          } catch (err) {
+            // The remembered camera can be busy in another app. Fall back to
+            // probing, which skips cameras that fail to open.
+            console.warn('Remembered camera failed, choosing another', err)
+          }
+        }
+        const preferred = await chooseBestCamera(videos)
         if (!mountedRef.current) return
         setSelectedDeviceId(preferred.deviceId)
         savePreferredCameraId(preferred.deviceId)
         await startStream(preferred.deviceId)
-        if (remembered) return
         if (!autoToastShown.current) {
           autoToastShown.current = true
           showToast(t('camera_selected_message'), 3000)
@@ -205,7 +219,13 @@ function SignatureCapture() {
       console.error(err)
       if (mountedRef.current) {
         // Show the real cause: blocked permission, no camera, or camera busy.
-        setCameraErrorKey(getCameraErrorKey(err))
+        // The error panel shows only without a stream, so if an earlier
+        // stream is still running, show the cause as a toast instead.
+        const key = getCameraErrorKey(err)
+        setCameraErrorKey(key)
+        if (streamRef.current) {
+          showToast(t(key), 3000)
+        }
       }
     }
   }

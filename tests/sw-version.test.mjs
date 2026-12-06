@@ -2,8 +2,10 @@ import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import vm from 'node:vm'
 import {
   BUILD_ID_PLACEHOLDER,
+  PRECACHE_PLACEHOLDER,
   versionServiceWorker,
 } from '../scripts/version-service-worker.mjs'
 
@@ -50,5 +52,45 @@ describe('service worker versioning', () => {
     await writeFile(join(dist, 'sw.js'), "const CACHE_NAME = 'fixed'")
 
     await expect(versionServiceWorker(dist)).rejects.toThrow(BUILD_ID_PLACEHOLDER)
+  })
+
+  it('precaches this build\'s hashed assets during install', async () => {
+    // Without the bundles in the new cache, the app cannot start offline
+    // after the old cache is deleted on activate.
+    const dist = await makeDist(['main-abc.js', 'main-abc.css'])
+    await versionServiceWorker(dist)
+    const stamped = await readFile(join(dist, 'sw.js'), 'utf8')
+    expect(stamped).not.toContain(PRECACHE_PLACEHOLDER)
+
+    const handlers = new Map()
+    let added = []
+    const cache = { addAll: async (urls) => { added = urls } }
+    vm.runInNewContext(stamped, {
+      self: {
+        addEventListener: (type, handler) => handlers.set(type, handler),
+        skipWaiting: () => {},
+        clients: { claim: () => {} },
+        location: { origin: 'https://example.test' },
+      },
+      caches: { open: async () => cache, keys: async () => [] },
+      fetch: async () => new Response(''),
+      Response,
+      URL,
+      Promise,
+    })
+    let pending
+    handlers.get('install')({ waitUntil: (p) => { pending = p } })
+    await pending
+
+    expect(added).toEqual(
+      expect.arrayContaining(['/index.html', '/assets/main-abc.js', '/assets/main-abc.css']),
+    )
+  })
+
+  it('keeps the source worker valid before stamping', async () => {
+    const source = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8')
+    expect(source).toContain(PRECACHE_PLACEHOLDER)
+    // The placeholder is a comment, so the unstamped file still parses.
+    expect(() => new vm.Script(source)).not.toThrow()
   })
 })

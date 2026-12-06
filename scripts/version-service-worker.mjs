@@ -14,6 +14,12 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const BUILD_ID_PLACEHOLDER = '__BUILD_ID__'
+export const PRECACHE_PLACEHOLDER = '/*__PRECACHE_ASSETS__*/'
+
+export async function listBuildAssets(distRoot) {
+  const assets = await readdir(join(distRoot, 'assets'))
+  return assets.sort().map((name) => `/assets/${name}`)
+}
 
 export async function computeBuildId(distRoot) {
   const assets = await readdir(join(distRoot, 'assets'))
@@ -23,12 +29,24 @@ export async function computeBuildId(distRoot) {
 export async function versionServiceWorker(distRoot) {
   const swPath = join(distRoot, 'sw.js')
   const source = await readFile(swPath, 'utf8')
-  if (!source.includes(BUILD_ID_PLACEHOLDER)) {
-    // Fail the build instead of shipping a worker that never changes.
-    throw new Error(`${swPath} has no ${BUILD_ID_PLACEHOLDER} placeholder`)
+  for (const placeholder of [BUILD_ID_PLACEHOLDER, PRECACHE_PLACEHOLDER]) {
+    if (!source.includes(placeholder)) {
+      // Fail the build instead of shipping a worker that never changes or
+      // cannot start offline.
+      throw new Error(`${swPath} has no ${placeholder} placeholder`)
+    }
   }
   const buildId = await computeBuildId(distRoot)
-  await writeFile(swPath, source.replaceAll(BUILD_ID_PLACEHOLDER, buildId))
+  // JSON array items, inserted inside the existing [ ] of BUILD_ASSET_URLS.
+  const assetList = (await listBuildAssets(distRoot))
+    .map((url) => JSON.stringify(url))
+    .join(', ')
+  await writeFile(
+    swPath,
+    source
+      .replaceAll(BUILD_ID_PLACEHOLDER, buildId)
+      .replace(PRECACHE_PLACEHOLDER, assetList),
+  )
   return buildId
 }
 
