@@ -1,7 +1,13 @@
 name: Codex Auto Review
 
+# GitHub blocks pull_request_target in public repositories by default from
+# 2026-12-02, which made this workflow fail at startup. pull_request is enough
+# here: the job only posts a comment, never checks out PR code, and runs only
+# for same-repository PRs (see the job condition), so repository secrets are
+# available. Fork PRs are skipped, as before.
+# https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -16,7 +22,11 @@ jobs:
   request-review:
     name: Request Codex review
     runs-on: ubuntu-latest
-    if: github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
+    # Same-repository PRs only. Dependabot PRs are skipped because pull_request
+    # runs from Dependabot do not receive repository Actions secrets.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
+      && github.actor != 'dependabot[bot]'
 
     steps:
       - name: Verify Codex automation token
