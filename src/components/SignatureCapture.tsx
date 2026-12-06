@@ -186,7 +186,11 @@ function SignatureCapture() {
       try {
         await startStream(idToUse || undefined)
       } catch (err) {
-        if (!storedId) throw err
+        // Do not retry after a permission denial: Safari would ask again
+        // right after the user chose Don't Allow.
+        if (!storedId || getCameraErrorKey(err) === 'camera_permission_denied') {
+          throw err
+        }
         console.warn('Stored camera failed, opening the default camera', err)
         await startStream()
       }

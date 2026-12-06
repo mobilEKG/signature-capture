@@ -22,3 +22,9 @@ describe('camera start and stop', () => {
     expect(body).toContain('setCameraErrorKey(null)')
   })
 })
+
+describe('stored camera fallback', () => {
+  it('does not retry after a permission denial', () => {
+    expect(source).toContain("getCameraErrorKey(err) === 'camera_permission_denied'")
+  })
+})
